@@ -1,0 +1,8 @@
+.vscode/**
+.github/**
+.git/**
+**/*.ts
+**/*.map
+src/**
+test/**
+.vscode-test/**
