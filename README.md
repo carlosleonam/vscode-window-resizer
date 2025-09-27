@@ -5,6 +5,7 @@ Resizes the main VS Code window to a specific size using OS tools.
 ## Commands
 - **Resize Window: Set Size…**
 - **Resize Window: 1280×720**
+- **Resize Window: 1400×900**
 - **Resize Window: 1920×1080**
 
 ## Requirements
