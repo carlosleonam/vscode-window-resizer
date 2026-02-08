@@ -2,7 +2,7 @@
   "name": "vscode-window-resizer",
   "displayName": "Window Resizer (OS-level)",
   "description": "Resize and center the VS Code window using OS APIs.",
-  "version": "0.0.1",
+  "version": "0.0.2", 
   "publisher": "leonam-dev",
   "license": "MIT",
   "author": "Your Name <you@example.com>",
@@ -14,10 +14,22 @@
     "url": "https://github.com/carlosleonam/vscode-window-resizer/issues"
   },
   "homepage": "https://github.com/carlosleonam/vscode-window-resizer#readme",
-
-  "engines": { "vscode": "^1.90.0" },
-  "categories": ["Other"],
-  "keywords": ["window", "resize", "center", "monitor", "os", "windows", "x11", "applescript"],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "window",
+    "resize",
+    "center",
+    "monitor",
+    "os",
+    "windows",
+    "x11",
+    "applescript"
+  ],
   "main": "./out/extension.js",
   "activationEvents": [
     "onCommand:windowResizer.resizePrompt",
@@ -30,19 +42,44 @@
     "onCommand:windowResizer.resizeCenter1920x1080",
     "onCommand:windowResizer.resizeCenterOnMonitor"
   ],
-  "main": "./out/extension.js",
   "contributes": {
     "commands": [
-      { "command": "windowResizer.resizePrompt", "title": "Resize Window: Set Size…" },
-      { "command": "windowResizer.resize1280x720", "title": "Resize Window: 1280×720" },
-      { "command": "windowResizer.resize1400x900", "title": "Resize Window: 1400×900" },
-      { "command": "windowResizer.resize1920x1080", "title": "Resize Window: 1920×1080" },
-
-      { "command": "windowResizer.resizeCenterPrompt", "title": "Resize & Center: Set Size…" },
-      { "command": "windowResizer.resizeCenter1280x720", "title": "Resize & Center: 1280×720" },
-      { "command": "windowResizer.resizeCenter1400x900", "title": "Resize & Center: 1400×900" },
-      { "command": "windowResizer.resizeCenter1920x1080", "title": "Resize & Center: 1920×1080" },
-      { "command": "windowResizer.resizeCenterOnMonitor", "title": "Resize & Center: Choose Monitor…" }
+      {
+        "command": "windowResizer.resizePrompt",
+        "title": "Resize Window: Set Size…"
+      },
+      {
+        "command": "windowResizer.resize1280x720",
+        "title": "Resize Window: 1280×720"
+      },
+      {
+        "command": "windowResizer.resize1400x900",
+        "title": "Resize Window: 1400×900"
+      },
+      {
+        "command": "windowResizer.resize1920x1080",
+        "title": "Resize Window: 1920×1080"
+      },
+      {
+        "command": "windowResizer.resizeCenterPrompt",
+        "title": "Resize & Center: Set Size…"
+      },
+      {
+        "command": "windowResizer.resizeCenter1280x720",
+        "title": "Resize & Center: 1280×720"
+      },
+      {
+        "command": "windowResizer.resizeCenter1400x900",
+        "title": "Resize & Center: 1400×900"
+      },
+      {
+        "command": "windowResizer.resizeCenter1920x1080",
+        "title": "Resize & Center: 1920×1080"
+      },
+      {
+        "command": "windowResizer.resizeCenterOnMonitor",
+        "title": "Resize & Center: Choose Monitor…"
+      }
     ],
     "configuration": {
       "type": "object",
@@ -71,7 +108,8 @@
     "@types/node": "^20.11.30",
     "@types/vscode": "^1.90.0",
     "@vscode/test-electron": "^2.4.0",
-    "typescript": "^5.5.4",
-    "vsce": "^2.15.0"
-  }
+    "@vscode/vsce": "^3.7.1",
+    "typescript": "^5.5.4"
+  },
+  "extensionKind": ["ui"]
 }
