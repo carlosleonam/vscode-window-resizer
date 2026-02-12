@@ -3,6 +3,7 @@
 .git/**
 **/*.ts
 **/*.map
+**/*.off
 src/**
 test/**
 .vscode-test/**
