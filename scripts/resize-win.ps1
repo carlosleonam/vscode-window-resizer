@@ -1,6 +1,9 @@
 param(
   [switch]$ListMonitors,
 
+  # Optional: helps match window titles / processes for VS Code forks (e.g. "Antigravity")
+  [string]$AppHint = "",
+
   [int]$Width = 0,
   [int]$Height = 0,
   [int]$X = 0,
@@ -60,7 +63,27 @@ function Get-WindowInfo([IntPtr]$hWnd) {
 }
 
 function Get-CodeWindowHandle {
-  $codeProcs = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "Code*" }
+  $hint = $AppHint
+  if ($null -eq $hint) { $hint = "" }
+  $hint = $hint.Trim()
+
+  # Candidate process patterns (cover VS Code + common forks)
+  $procPatterns = @("Code*", "Antigravity*")
+
+  # If user passed a hint, also try a sanitized process-name prefix (spaces/punct removed)
+  if ($hint) {
+    $san = ($hint -replace '[^A-Za-z0-9]', '')
+    if ($san) { $procPatterns += "$san*" }
+  }
+
+  $editorProcs = Get-Process -ErrorAction SilentlyContinue | Where-Object {
+    $pn = $_.ProcessName
+    foreach ($pat in $procPatterns) {
+      if ($pn -like $pat) { return $true }
+    }
+    return $false
+  }
+
   $script:target = [IntPtr]::Zero
   $callback = [Win32.NativeMethods+EnumWindowsProc]{
     param([IntPtr]$hWnd, [IntPtr]$lParam)
@@ -70,17 +93,28 @@ function Get-CodeWindowHandle {
 
     $info = Get-WindowInfo $hWnd
 
-    $isCodePid = $false
-    foreach ($p in $codeProcs) { if ($p.Id -eq $info.Pid) { $isCodePid = $true; break } }
-    $looksElectron = $info.Class -like "Chrome_WidgetWin_*"
-    $looksTitle = ($info.Title -like "*Visual Studio Code*") -or ($info.Title -like "*Extension Development Host*")
+    $isEditorPid = $false
+    foreach ($p in $editorProcs) { if ($p.Id -eq $info.Pid) { $isEditorPid = $true; break } }
 
-    if ($isCodePid -or ($looksElectron -and $looksTitle)) {
+    $looksElectron = $info.Class -like "Chrome_WidgetWin_*"
+
+    $looksTitle = ($info.Title -like "*Visual Studio Code*") `
+              -or ($info.Title -like "*Extension Development Host*") `
+              -or ($info.Title -like "*Antigravity*")
+
+    if ($hint) {
+      # Remove wildcard chars from hint so -like doesn't behave unexpectedly
+      $safeHint = $hint -replace '\*', '' -replace '\?', ''
+      if ($safeHint) { $looksTitle = $looksTitle -or ($info.Title -like "*$safeHint*") }
+    }
+
+    if ($isEditorPid -or ($looksElectron -and $looksTitle)) {
       $script:target = $hWnd
       return $false
     }
     return $true
   }
+
   [void][Win32.NativeMethods]::EnumWindows($callback, [IntPtr]::Zero)
   return $target
 }
@@ -104,7 +138,9 @@ if ($ListMonitors) {
 }
 
 $hWnd = Get-CodeWindowHandle
-if ($hWnd -eq [IntPtr]::Zero) { throw "Could not find a visible VS Code window to resize." }
+if ($hWnd -eq [IntPtr]::Zero) {
+  throw ("Could not find a visible editor window to resize. Hint: '{0}'" -f $AppHint)
+}
 
 # Restore if maximized, bring to front
 $SW_RESTORE = 9

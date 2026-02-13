@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.3] - 2026-02-12
+### Added
+- Cross-editor compatibility: support running in VS Code forks (e.g. Google Antigravity) by passing the host app name (`vscode.env.appName`) to OS scripts.
+- Windows: added `-AppHint` parameter to improve window detection for non-`Code.exe` processes / different window titles.
+- macOS: AppleScript now supports a new calling convention with `appName` first, while remaining backward compatible.
+- Linux: script now supports `appHint` first, and matches VS Code/Antigravity windows more flexibly.
+
+### Changed
+- Windows execution switched to named PowerShell parameters (`-AppHint -Width -Height -X -Y`) to avoid positional-argument binding issues.
+- Build scripts now use `npx tsc` to ensure packaging/build works across shells/environments (avoids “tsc not recognized”).
+
+### Fixed
+- Linux: fixed a stray quote in the `wmctrl` command and improved error handling/messages.
+- Clearer messaging around remote hosts (WSL/SSH): extension must run on UI side (`"extensionKind": ["ui"]`) to control the actual window.
+
+## [0.0.2] - 2026-02-02
+### Added
+- Preset commands: **Resize Window: 1400×900** and **Resize & Center: 1400×900**.
+- “Resize & Center: Choose Monitor…” picker on Windows, with multi-monitor awareness.
+- Output channel **“Window Resizer”** with detailed logs.
+
+### Changed
+- Marked extension to run on UI side: `"extensionKind": ["ui"]` (prevents running in WSL/SSH where it can’t control the Windows window).
+- Windows script now compiles C# via **`Add-Type -TypeDefinition`**; more reliable window detection and restore-before-resize.
+- Renamed internal discriminator from `kind` → `variant` to avoid conflict with VS Code’s `QuickPickItem.kind`.
+
+### Fixed
+- “Nothing happens” cases when window was maximized/fullscreen or detection failed now show clear errors and auto-restore first.
+- WSL install showing `wmctrl: command not found` clarified (Linux script is only for native Linux, not Remote-WSL).
+
 ## [0.0.1] - 2025-09-26
 ### Added
 - Initial VS Code extension to **resize** and **center** the main window using OS-level tooling.
@@ -51,22 +81,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `README.md` and `LICENSE` (MIT).
 - Added instructions for packaging (`vsce package`), installing from VSIX, and publishing.
 
-
-## [0.0.2] - 2026-02-02
-### Added
-- Preset commands: **Resize Window: 1400×900** and **Resize & Center: 1400×900**.
-- “Resize & Center: Choose Monitor…” picker on Windows, with multi-monitor awareness.
-- Output channel **“Window Resizer”** with detailed logs.
-
-### Changed
-- Marked extension to run on UI side: `"extensionKind": ["ui"]` (prevents running in WSL/SSH where it can’t control the Windows window).
-- Windows script now compiles C# via **`Add-Type -TypeDefinition`**; more reliable window detection and restore-before-resize.
-- Renamed internal discriminator from `kind` → `variant` to avoid conflict with VS Code’s `QuickPickItem.kind`.
-
-### Fixed
-- “Nothing happens” cases when window was maximized/fullscreen or detection failed now show clear errors and auto-restore first.
-- WSL install showing `wmctrl: command not found` clarified (Linux script is only for native Linux, not Remote-WSL).
-
-
+[0.0.3]: https://github.com/carlosleonam/vscode-window-resizer/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/carlosleonam/vscode-window-resizer/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/carlosleonam/vscode-window-resizer/releases/tag/v0.0.1

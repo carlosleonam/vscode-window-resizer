@@ -35,6 +35,23 @@ function runShell(cmd: string): Promise<string> {
   });
 }
 
+function getAppHint(): string {
+  // Works for VS Code and forks (e.g., Antigravity)
+  return (vscode.env.appName || "").trim();
+}
+
+function warnIfRemote() {
+  // If you are in WSL/SSH/Codespaces etc., the window is not on the remote host.
+  // This extension must run on the UI/local side: "extensionKind": ["ui"].
+  if (vscode.env.remoteName) {
+    output.appendLine(
+      `[info] Remote host detected: ${vscode.env.remoteName}. ` +
+      `This extension must run on the UI/local side to resize the window. ` +
+      `Ensure package.json has "extensionKind": ["ui"] and install locally.`
+    );
+  }
+}
+
 async function resize(width: number, height: number) {
   const cfg = vscode.workspace.getConfiguration("windowResizer");
   const offsetX = cfg.get<number>("offsetX", 50);
@@ -42,10 +59,13 @@ async function resize(width: number, height: number) {
 
   const scriptsDir = path.join(__dirname, "..", "scripts");
   const platform = os.platform();
+  const appHint = getAppHint();
 
   output.clear();
   output.show(true);
   output.appendLine(`Platform: ${platform}`);
+  output.appendLine(`Host app: ${appHint || "(unknown)"}`);
+  warnIfRemote();
   output.appendLine(`Resize: ${width}x${height} @ ${offsetX},${offsetY}`);
 
   try {
@@ -55,15 +75,30 @@ async function resize(width: number, height: number) {
         "-NoProfile",
         "-ExecutionPolicy", "Bypass",
         "-File", ps,
-        width.toString(), height.toString(), offsetX.toString(), offsetY.toString()
+        "-AppHint", appHint,
+        "-Width", String(width),
+        "-Height", String(height),
+        "-X", String(offsetX),
+        "-Y", String(offsetY)
       ]);
     } else if (platform === "darwin") {
       const osa = path.join(scriptsDir, "resize-mac.applescript");
-      await run("osascript", [osa, width.toString(), height.toString(), offsetX.toString(), offsetY.toString()]);
+      // New style: <appName> <w> <h> <x> <y> (script is backward compatible)
+      await run("osascript", [
+        osa,
+        appHint || "Visual Studio Code",
+        width.toString(),
+        height.toString(),
+        offsetX.toString(),
+        offsetY.toString()
+      ]);
     } else {
       const sh = path.join(scriptsDir, "resize-linux.sh");
-      await runShell(`bash "${sh}" ${width} ${height} ${offsetX} ${offsetY}`);
+      // New style: <appHint> <w> <h> <x> <y> (script is backward compatible)
+      // Quote app hint because it can include spaces.
+      await runShell(`bash "${sh}" "${appHint}" ${width} ${height} ${offsetX} ${offsetY}`);
     }
+
     vscode.window.setStatusBarMessage(`Window resized to ${width}×${height}`, 2500);
   } catch (e: any) {
     vscode.window.showErrorMessage(`Resize failed: ${e.message}`);
@@ -78,12 +113,21 @@ type MonitorPick = {
 };
 
 async function listWindowsMonitors(): Promise<
-  Array<{ Index:number; Device:string; Primary:boolean; Bounds:any; WorkArea:any }>
+  Array<{ Index: number; Device: string; Primary: boolean; Bounds: any; WorkArea: any }>
 > {
   const scriptsDir = path.join(__dirname, "..", "scripts");
   const ps = path.join(scriptsDir, "resize-win.ps1");
-  const json = await run("powershell", ["-NoProfile","-ExecutionPolicy","Bypass","-File", ps, "-ListMonitors"]);
-  try { return JSON.parse(json); } catch { return []; }
+  const json = await run("powershell", [
+    "-NoProfile",
+    "-ExecutionPolicy", "Bypass",
+    "-File", ps,
+    "-ListMonitors"
+  ]);
+  try {
+    return JSON.parse(json);
+  } catch {
+    return [];
+  }
 }
 
 async function pickMonitor(): Promise<MonitorPick | undefined> {
@@ -109,23 +153,35 @@ async function pickMonitor(): Promise<MonitorPick | undefined> {
 
 async function resizeCenter(width: number, height: number, target?: MonitorPick) {
   const platform = os.platform();
+  const scriptsDir = path.join(__dirname, "..", "scripts");
+  const appHint = getAppHint();
+
   output.clear();
   output.show(true);
   output.appendLine(`Platform: ${platform}`);
+  output.appendLine(`Host app: ${appHint || "(unknown)"}`);
+  warnIfRemote();
   output.appendLine(`Resize & Center: ${width}x${height}`);
 
   try {
     if (platform === "win32") {
-      const scriptsDir = path.join(__dirname, "..", "scripts");
       const ps = path.join(scriptsDir, "resize-win.ps1");
 
-      const args = ["-NoProfile","-ExecutionPolicy","Bypass","-File", ps, "-Width", String(width), "-Height", String(height)];
+      const args = [
+        "-NoProfile",
+        "-ExecutionPolicy", "Bypass",
+        "-File", ps,
+        "-AppHint", appHint,
+        "-Width", String(width),
+        "-Height", String(height)
+      ];
+
       if (!target || target.variant === "current") {
-        args.push("-CenterOn","current");
+        args.push("-CenterOn", "current");
       } else if (target.variant === "primary") {
-        args.push("-CenterOn","primary");
+        args.push("-CenterOn", "primary");
       } else if (target.variant === "index" && typeof target.index === "number") {
-        args.push("-CenterOn","index","-MonitorIndex", String(target.index));
+        args.push("-CenterOn", "index", "-MonitorIndex", String(target.index));
       }
 
       await run("powershell", args);
@@ -143,29 +199,46 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     // Basic resize (offset-based for macOS/Linux; OS script for Windows)
     vscode.commands.registerCommand("windowResizer.resizePrompt", async () => {
-      const w = await vscode.window.showInputBox({ prompt: "Width in pixels", validateInput: v => /^\d+$/.test(v) ? undefined : "Enter a positive integer" });
+      const w = await vscode.window.showInputBox({
+        prompt: "Width in pixels",
+        validateInput: v => (/^\d+$/.test(v) ? undefined : "Enter a positive integer")
+      });
       if (!w) return;
-      const h = await vscode.window.showInputBox({ prompt: "Height in pixels", validateInput: v => /^\d+$/.test(v) ? undefined : "Enter a positive integer" });
+
+      const h = await vscode.window.showInputBox({
+        prompt: "Height in pixels",
+        validateInput: v => (/^\d+$/.test(v) ? undefined : "Enter a positive integer")
+      });
       if (!h) return;
+
       await resize(parseInt(w, 10), parseInt(h, 10));
     }),
+
     vscode.commands.registerCommand("windowResizer.resize1280x720", () => resize(1280, 720)),
     vscode.commands.registerCommand("windowResizer.resize1400x900", () => resize(1400, 900)),
     vscode.commands.registerCommand("windowResizer.resize1920x1080", () => resize(1920, 1080)),
 
     // Centered resize (Windows full; macOS/Linux fallback)
     vscode.commands.registerCommand("windowResizer.resizeCenterPrompt", async () => {
-      const w = await vscode.window.showInputBox({ prompt: "Width in pixels", validateInput: v => /^\d+$/.test(v) ? undefined : "Enter a positive integer" });
+      const w = await vscode.window.showInputBox({
+        prompt: "Width in pixels",
+        validateInput: v => (/^\d+$/.test(v) ? undefined : "Enter a positive integer")
+      });
       if (!w) return;
-      const h = await vscode.window.showInputBox({ prompt: "Height in pixels", validateInput: v => /^\d+$/.test(v) ? undefined : "Enter a positive integer" });
+
+      const h = await vscode.window.showInputBox({
+        prompt: "Height in pixels",
+        validateInput: v => (/^\d+$/.test(v) ? undefined : "Enter a positive integer")
+      });
       if (!h) return;
 
       if (os.platform() === "win32") {
-        await resizeCenter(parseInt(w,10), parseInt(h,10));
+        await resizeCenter(parseInt(w, 10), parseInt(h, 10));
       } else {
-        await resize(parseInt(w,10), parseInt(h,10));
+        await resize(parseInt(w, 10), parseInt(h, 10));
       }
     }),
+
     vscode.commands.registerCommand("windowResizer.resizeCenter1280x720", () => resizeCenter(1280, 720)),
     vscode.commands.registerCommand("windowResizer.resizeCenter1400x900", () => resizeCenter(1400, 900)),
     vscode.commands.registerCommand("windowResizer.resizeCenter1920x1080", () => resizeCenter(1920, 1080)),
@@ -176,17 +249,27 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.window.showInformationMessage("Monitor selection is available on Windows. Using offsets on this platform.");
         return;
       }
+
       const pick = await pickMonitor();
       if (!pick) return;
 
-      const w = await vscode.window.showInputBox({ prompt: "Width in pixels", value: "1280", validateInput: v => /^\d+$/.test(v) ? undefined : "Enter a positive integer" });
+      const w = await vscode.window.showInputBox({
+        prompt: "Width in pixels",
+        value: "1280",
+        validateInput: v => (/^\d+$/.test(v) ? undefined : "Enter a positive integer")
+      });
       if (!w) return;
-      const h = await vscode.window.showInputBox({ prompt: "Height in pixels", value: "720", validateInput: v => /^\d+$/.test(v) ? undefined : "Enter a positive integer" });
+
+      const h = await vscode.window.showInputBox({
+        prompt: "Height in pixels",
+        value: "720",
+        validateInput: v => (/^\d+$/.test(v) ? undefined : "Enter a positive integer")
+      });
       if (!h) return;
 
-      await resizeCenter(parseInt(w,10), parseInt(h,10), pick);
+      await resizeCenter(parseInt(w, 10), parseInt(h, 10), pick);
     })
   );
 }
 
-export function deactivate() {}
+export function deactivate() { }
